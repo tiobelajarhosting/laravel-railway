@@ -1,7 +1,8 @@
-# Gunakan base image PHP + Apache
-FROM php:8.2-apache
+# Gunakan PHP 8.3 + Apache
+FROM php:8.3-apache
 
-# Install ekstensi bawaan yang dibutuhkan Laravel
+
+# Install ekstensi bawaan Laravel
 RUN apt-get update && apt-get install -y \
     unzip \
     libzip-dev \
@@ -12,23 +13,31 @@ RUN apt-get update && apt-get install -y \
 # Aktifkan mod_rewrite Apache
 RUN a2enmod rewrite
 
+# Set document root ke public
+ENV APACHE_DOCUMENT_ROOT /var/www/html/public
+RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' \
+    /etc/apache2/sites-available/000-default.conf \
+    /etc/apache2/sites-available/default-ssl.conf \
+    /etc/apache2/apache2.conf
+
 # Set working dir
 WORKDIR /var/www/html
 
 # Copy project
 COPY . .
 
-# Install composer
+# Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 # Install dependencies
 RUN composer install --no-dev --optimize-autoloader
 
-# Build frontend kalau ada (opsional)
-# RUN npm install && npm run build
+# Set permissions untuk Laravel
+RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
+    && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 
-# Expose port
-EXPOSE 8080
+# Railway kasih PORT lewat env var
+EXPOSE $PORT
 
 # Start Apache
 CMD ["apache2-foreground"]
